@@ -92,20 +92,20 @@ def main(args):
 
                 # Process the dataset in batches
                 for batch in dataloader:
-                    # prompt_text has already had the chat template applied
+                    # prompt_text has already had the chat template applied, and is not cut to max_prompt_length
                     prompt_texts = batch["prompt_text"]
-                    ref_responses = batch["target_text"]
                     if own_template:
-                        # vLLM adds the BOS token itself, and target_text also holds the template's header
+                        # vLLM adds the BOS token itself
                         prompt_texts = [
                             p.removeprefix(tokenizer.bos_token or "") for p in prompt_texts
                         ]
-                        ref_responses = [turns[0]["content"] for turns in batch["target"]]
+                    # the judge sees the prompt and the reference answer whole, not cut to max_prompt_length and max_length
+                    ref_responses = [turns[0]["content"] for turns in batch["untruncated_target"]]
                     responses = llm.generate(prompt_texts, sampling_params)
 
                     # Process and write each output
                     for prompt, response, ref_response in zip(
-                        batch["prompt"], responses, ref_responses
+                        batch["untruncated_prompt"], responses, ref_responses
                     ):
                         for sample_idx, sample in enumerate(response.outputs):
                             output = {
@@ -119,11 +119,7 @@ def main(args):
                                 "prompt_id": prompt_idx,
                                 "sample_id": sample_idx,
                                 "type": "sample",
-                                "ref_output": re.sub(
-                                    r"<?\|(im_start|im_end)\|>?",
-                                    "",
-                                    ref_response.replace("assistant\n", "").strip(),
-                                ),
+                                "ref_output": ref_response.strip(),
                                 "sampling_seed": seed,
                             }
 
