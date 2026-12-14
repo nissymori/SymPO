@@ -41,7 +41,7 @@ OPENAI_API_KEY=... python -m train.evaluate --input_file .cache/outputs/dpo/comp
 ```
 
 ### Notes on sampling and evaluation
-- **Chat template.** `train.sample` prompts a model in the chat template it was trained with, by the same rule as `launch.py`: the tokenizer's own template (e.g. Llama 3's), or `config/template.jinja` if the tokenizer has none. Earlier versions of `train.sample` always used `config/template.jinja`, which does not match training for models that ship their own template, such as Llama 3.2 3B-Instruct. `--template config/template.jinja` reproduces that behavior.
+- **Chat template.** `train.sample` prompts a model in the chat template it was trained with, by the same rule as `launch.py`: the tokenizer's own template (e.g. Llama 3's), or `config/template.jinja` if the tokenizer has none. `--template config/template.jinja` gives the behavior of earlier versions, which always used that template.
 - **Answer order.** LLM judges tend to prefer the first of two answers. `train.evaluate` therefore shows the reference answer and the model's answer in random order: one coin per sampling seed and prompt, the same for every model. `--no-random_order` restores the earlier fixed order (reference first).
 
 ### UltraFeedback
