@@ -769,6 +769,7 @@ class PairedPreferenceTrainer(BasicTrainer):
             policy_chosen_logps.detach()
         )
         metrics[f"loss/{mode}"] = self.accelerator.gather(losses.mean().detach()).mean()
+        n_pairs = chosen_rewards.shape[0]
 
         del (
             chosen_rewards,
@@ -782,6 +783,19 @@ class PairedPreferenceTrainer(BasicTrainer):
         if self.reference_model:
             del reference_chosen_logps, reference_rejected_logps
 
+        # The baselines (DPO, RDPO, ROPO, ...) return one loss per pair and have always summed them;
+        # SymPO's loss functions already return the microbatch mean (a scalar).
+        # loss_reduction=null keeps each method's original behavior; "sum" or "mean" forces that
+        # reduction for every method ("sum" multiplies a scalar mean by the number of pairs).
+        loss_reduction = self.config.get("loss_reduction", None)
+        if loss_reduction not in (None, "sum", "mean"):
+            raise ValueError(f"Invalid loss_reduction: {loss_reduction}")
+        if losses.dim() == 0:
+            if loss_reduction == "sum":
+                return losses * n_pairs, metrics
+            return losses, metrics
+        if loss_reduction == "mean":
+            return losses.mean(), metrics
         return losses.sum(), metrics
 
 

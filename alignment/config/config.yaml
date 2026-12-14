@@ -84,3 +84,8 @@ frac_unique_undesirable: 1.0
 
 # Noise Ratio
 noise_ratio: 0.0  # we don't use this for SFT
+
+# how paired-preference trainers reduce the per-pair losses of a microbatch
+# null: each method's original behavior (DPO, RDPO, ROPO, ... sum; SymPO averages)
+# sum / mean: force that reduction for every method (SymPO's sum = its mean x the number of pairs)
+loss_reduction: null

@@ -561,6 +561,16 @@ def get_alpaca_comparison(path: str, split: str, noise_ratio: float = 0.0) -> Da
 
     return data
 
+
+def get_alpaca_comparison_split(split: str, noise_ratio: float = 0.0) -> Dataset:
+    """
+    The Alpaca comparison data with held-out test prompts (made by make_alpaca_split.py).
+    With alpaca_comparison itself, the train and test splits are the same prompts.
+    """
+    path = Path(__file__).resolve().parent / "data" / "comparison_data_v2_split.json"
+    return get_alpaca_comparison(str(path), split, noise_ratio=noise_ratio)
+
+
 class DataLoader:
     """
     The base data loader class, similar to the one from the DPO repo.
