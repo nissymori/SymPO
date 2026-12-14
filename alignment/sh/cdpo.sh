@@ -5,14 +5,23 @@ model_name=$4
 noise_ratio=$5
 batch_size=$6
 seed=$7
+loss_reduction=${8:-sum}  # sum (the original behavior) or mean
+
+# runs with sum keep the original paths; runs with mean go to a separate directory
+if [ "$loss_reduction" = "sum" ]; then
+    method=cdpo
+else
+    method=cdpo_$loss_reduction
+fi
 
 # train
 WANDB_API_KEY=$wandb_key accelerate launch --config_file accelerate_config/fsdp_8gpu.yaml --main_process_port 29500 launch.py \
     loss=cdpo\
     model=$model\
     datasets=[$dataset]\
-    exp_name=cdpo/noise_ratio_$noise_ratio/seed_$seed\
+    exp_name=$method/noise_ratio_$noise_ratio/seed_$seed\
     seed=$seed\
+    loss_reduction=$loss_reduction\
     noise_ratio=$noise_ratio\
     ++cache_dir=.cache/data/$dataset/$model_name\
     ++model.name_or_path=$model_name\
@@ -26,9 +35,9 @@ WANDB_API_KEY=$wandb_key accelerate launch --config_file accelerate_config/fsdp_
 
 # sample
 python -m train.sample \
-    .cache/data/$dataset/$model_name/cdpo/noise_ratio_$noise_ratio/seed_$seed/FINAL \
+    .cache/data/$dataset/$model_name/$method/noise_ratio_$noise_ratio/seed_$seed/FINAL \
     --gpu_count 2 \
-    --output_file .cache/outputs/$dataset/$model_name/cdpo/noise_ratio_$noise_ratio/seed_$seed/completions.json \
+    --output_file .cache/outputs/$dataset/$model_name/$method/noise_ratio_$noise_ratio/seed_$seed/completions.json \
     --datasets $dataset \
     --mode custom_dataset \
     --max_tokens 512 \

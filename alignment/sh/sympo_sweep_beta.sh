@@ -10,7 +10,6 @@ clip_value=$9
 beta=${10}
 seed=${11}
 
-echo "wandb_key: $wandb_key"
 echo "dataset: $dataset"
 echo "model: $model"
 echo "model_name: $model_name"

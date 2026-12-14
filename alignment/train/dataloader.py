@@ -19,6 +19,7 @@ Each Example object will contain
 - the unformatted prompt
 """
 
+import copy
 import json
 import random
 import re
@@ -561,6 +562,16 @@ def get_alpaca_comparison(path: str, split: str, noise_ratio: float = 0.0) -> Da
 
     return data
 
+
+def get_alpaca_comparison_split(split: str, noise_ratio: float = 0.0) -> Dataset:
+    """
+    The Alpaca comparison data with held-out test prompts (made by make_alpaca_split.py).
+    With alpaca_comparison itself, the train and test splits are the same prompts.
+    """
+    path = Path(__file__).resolve().parent / "data" / "comparison_data_v2_split.json"
+    return get_alpaca_comparison(str(path), split, noise_ratio=noise_ratio)
+
+
 class DataLoader:
     """
     The base data loader class, similar to the one from the DPO repo.
@@ -904,10 +915,14 @@ class SFTDataLoader(DataLoader):
                         self.control_tokens["chosen"] + target_generation
                     )
 
+                # tokenize_batch_element cuts the prompt and the target in place to fit max_prompt_length
+                # and max_length; keep them whole as well, for the judge when sampling (train/sample.py)
+                untruncated = copy.deepcopy((conversation, target_generation))
                 batch_element = self.tokenize_batch_element(
                     conversation, target_generation, example.truncation_mode
                 )
                 batch_element["original_prompt"] = example.original_prompt
+                batch_element["untruncated_prompt"], batch_element["untruncated_target"] = untruncated
                 batch.append(batch_element)
 
                 if len(batch) == self.microbatch_size:
