@@ -45,7 +45,12 @@ def main(args):
     print(f"Loading model and tokenizer from {args.model_path}")
     llm = LLM(model=args.model_path, tensor_parallel_size=args.gpu_count)
     tokenizer = AutoTokenizer.from_pretrained(args.model_path)
-    tokenizer.chat_template = open("config/template.jinja").read()
+    # Prompt the model in the chat template it was trained with. launch.py keeps the tokenizer's own template
+    # and falls back to config/template.jinja only when the tokenizer has none; --template auto does the same.
+    own_template = args.template == "auto" and bool(tokenizer.chat_template)
+    if not own_template:
+        path = "config/template.jinja" if args.template == "auto" else args.template
+        tokenizer.chat_template = open(path).read()
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token_id = tokenizer.eos_token_id
 
@@ -88,11 +93,19 @@ def main(args):
                 # Process the dataset in batches
                 for batch in dataloader:
                     # prompt_text has already had the chat template applied
-                    responses = llm.generate(batch["prompt_text"], sampling_params)
+                    prompt_texts = batch["prompt_text"]
+                    ref_responses = batch["target_text"]
+                    if own_template:
+                        # vLLM adds the BOS token itself, and target_text also holds the template's header
+                        prompt_texts = [
+                            p.removeprefix(tokenizer.bos_token or "") for p in prompt_texts
+                        ]
+                        ref_responses = [turns[0]["content"] for turns in batch["target"]]
+                    responses = llm.generate(prompt_texts, sampling_params)
 
                     # Process and write each output
                     for prompt, response, ref_response in zip(
-                        batch["prompt"], responses, batch["target_text"]
+                        batch["prompt"], responses, ref_responses
                     ):
                         for sample_idx, sample in enumerate(response.outputs):
                             output = {
@@ -194,6 +207,13 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--stop_token", type=str, default="<|im_end|>", help="Stop token"
+    )
+    parser.add_argument(
+        "--template",
+        type=str,
+        default="auto",
+        help="'auto' (default): the chat template used in training (the tokenizer's own, else config/template.jinja); "
+        "or a template file to use instead",
     )
     parser.add_argument("--mode", type=str, default="alpacaeval", help="mode")
     parser.add_argument(
